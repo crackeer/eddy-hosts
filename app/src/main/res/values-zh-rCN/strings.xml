@@ -782,5 +782,22 @@
     <string name="exit">退出</string>
     <string name="secure_dns">安全 DNS</string>
     <string name="secure_dns_off">关闭（使用 Android 的 DNS）</string>
+    <string name="network">网络</string>
+    <string name="host_mappings">主机映射</string>
+    <string name="host_mappings_summary">把选定的域名指向固定 IP</string>
+    <string name="no_host_mappings">还没有主机映射</string>
+    <string name="host_mappings_empty_hint">把域名映射到内网服务器的地址，就能像 hosts 文件那样用域名访问它。</string>
+    <string name="add_host_mapping">添加映射</string>
+    <string name="add_host_mapping_hint">域名、目标 IP 和可选的端口</string>
+    <string name="edit_host_mapping">编辑映射</string>
+    <string name="domain">域名</string>
+    <string name="domain_hint">例如 app.corp.example，或 *.corp.example 匹配所有子域</string>
+    <string name="target_ip">目标 IP</string>
+    <string name="target_ip_hint">IPv4 或 IPv6 地址，例如 192.168.1.50</string>
+    <string name="port_optional">端口（可选）</string>
+    <string name="port_hint">留空表示所有端口</string>
+    <string name="host_mapping_enabled">启用</string>
+    <string name="host_mappings_footnote">网页和下载都用这些映射代替 DNS；地址栏和 Host 头保留域名，所以 HTTPS 证书和按域名区分的虚拟主机照常工作。限定端口的映射只影响该端口，域名的其他端口不受影响。</string>
+    <string name="host_mappings_unsupported">此设备的 WebView 版本过低，无法重定向网页请求，主机映射只对 Eddy 自身的下载和图标生效。</string>
     <string name="share_screenshots_on_discord">在 Discord 上分享截图</string>
 </resources>
