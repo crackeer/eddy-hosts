@@ -71,6 +71,7 @@ internal val settingsIndex = listOf(
     SettingEntry(R.string.after_closing_a_tab_show, listOf(TABS), "close neighbouring recent"),
 
     SettingEntry(R.string.user_agent, listOf(ADVANCED), "desktop mobile custom"),
+    SettingEntry(R.string.host_mappings, listOf(ADVANCED, HOST_MAPPINGS), "hosts dns ip address intranet private lan mapping"),
     SettingEntry(R.string.add_custom_search_engine, listOf(GENERAL, SEARCH_ENGINES), "custom engine"),
     SettingEntry(R.string.add_filter_list, listOf(PRIVACY, FILTER_LISTS), "custom list url"),
     SettingEntry(R.string.web_debugging, listOf(ADVANCED), "developer inspect devtools usb"),

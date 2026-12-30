@@ -796,5 +796,22 @@ Each site, search engine and list host you contact can see your IP address and t
     <string name="exit">Exit</string>
     <string name="secure_dns">Secure DNS</string>
     <string name="secure_dns_off">Off (use Android\'s DNS)</string>
+    <string name="network">Network</string>
+    <string name="host_mappings">Host mappings</string>
+    <string name="host_mappings_summary">Send chosen domains to a fixed IP address</string>
+    <string name="no_host_mappings">No host mappings</string>
+    <string name="host_mappings_empty_hint">Map a domain to the address of an internal server to reach it by name, like a line in a hosts file.</string>
+    <string name="add_host_mapping">Add mapping</string>
+    <string name="add_host_mapping_hint">Domain, target IP and an optional port</string>
+    <string name="edit_host_mapping">Edit mapping</string>
+    <string name="domain">Domain</string>
+    <string name="domain_hint">app.corp.example, or *.corp.example for every subdomain</string>
+    <string name="target_ip">Target IP</string>
+    <string name="target_ip_hint">IPv4 or IPv6 address, e.g. 192.168.1.50</string>
+    <string name="port_optional">Port (optional)</string>
+    <string name="port_hint">Leave empty to map every port</string>
+    <string name="host_mapping_enabled">Enabled</string>
+    <string name="host_mappings_footnote">Pages and downloads use these mappings instead of DNS; the address in the address bar and the Host header keep the domain, so HTTPS certificates and name-based virtual hosts still work. A mapping limited to one port leaves the other ports of the domain alone.</string>
+    <string name="host_mappings_unsupported">This device\'s WebView is too old to redirect requests, so host mappings only apply to Eddy\'s own downloads and icons.</string>
     <string name="share_screenshots_on_discord">Share screenshots on Discord</string>
 </resources>

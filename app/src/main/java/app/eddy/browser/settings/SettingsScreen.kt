@@ -32,6 +32,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.Gavel
@@ -136,6 +137,7 @@ fun SettingsScreen(vm: BrowserViewModel, settings: Settings) {
                     SettingsPage.PRIVACY -> PrivacySettings(vm, settings)
                     SettingsPage.TABS -> TabSettings(vm, settings)
                     SettingsPage.ADVANCED -> AdvancedSettings(vm, settings)
+                    SettingsPage.HOST_MAPPINGS -> HostMappingsSettings(vm)
                     SettingsPage.START_PAGE -> StartPageSettings(vm, settings)
                     SettingsPage.SITE_PERMISSIONS -> SitePermissionsSettings(vm)
                     SettingsPage.FILTER_LISTS -> FilterListsSettings(vm, settings)
@@ -291,6 +293,9 @@ private fun AdvancedSettings(vm: BrowserViewModel, s: Settings) {
             GroupDivider()
             ActionRow(str(R.string.custom_user_agent), { editUa = true }, s.customUserAgent.ifBlank { str(R.string.not_set_uses_mobile_default) })
         }
+    }
+    SettingsGroup(str(R.string.network)) {
+        NavRow(str(R.string.host_mappings), { vm.settingsStack.add(SettingsPage.HOST_MAPPINGS) }, str(R.string.host_mappings_summary), Icons.Rounded.Dns)
     }
     SettingsGroup(str(R.string.back_up)) {
         ActionRow(str(R.string.export_settings), { export.launch("eddy-settings.json") }, str(R.string.export_settings_hint))

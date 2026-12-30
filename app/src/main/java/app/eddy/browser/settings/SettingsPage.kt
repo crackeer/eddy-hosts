@@ -11,6 +11,7 @@ enum class SettingsPage(@StringRes private val titleRes: Int) {
     PRIVACY(R.string.privacy),
     TABS(R.string.tabs_2),
     ADVANCED(R.string.advanced),
+    HOST_MAPPINGS(R.string.host_mappings),
     START_PAGE(R.string.start_page),
     SITE_PERMISSIONS(R.string.site_permissions),
     FILTER_LISTS(R.string.filter_lists),
