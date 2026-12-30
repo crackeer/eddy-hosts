@@ -1,6 +1,7 @@
 package app.eddy.browser
 
 import app.eddy.browser.network.HostRule
+import app.eddy.browser.network.addressFor
 import app.eddy.browser.network.cleanHost
 import app.eddy.browser.network.ipFor
 import app.eddy.browser.network.isDomainPattern
@@ -8,8 +9,10 @@ import app.eddy.browser.network.isIpLiteral
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.net.UnknownHostException
 
 class HostRulesTest {
     private val exact = HostRule("app.corp.example", "192.168.1.50")
@@ -82,5 +85,47 @@ class HostRulesTest {
         assertFalse(isIpLiteral("corp.example"))
         assertFalse(isIpLiteral("192.168.1.1.1"))
         assertFalse(isIpLiteral(""))
+    }
+
+    // The cases below are the ones that would otherwise reach the socket layer with bad data.
+
+    @Test fun unusableRowsAreIgnoredInsteadOfBreakingTheList() {
+        val rules = listOf(
+            HostRule("", "192.168.1.50"),            // no name
+            HostRule("app.corp.example", "   "),      // no address
+            HostRule("app.corp.example", ""),         // no address
+            wildcard,
+        )
+        assertEquals("10.0.0.10", rules.ipFor("app.corp.example", 443))
+        assertNull(listOf(HostRule("app.corp.example", " ")).ipFor("app.corp.example", 443))
+    }
+
+    @Test fun impossiblePortsBehaveLikeEveryPort() {
+        // A hand-edited or restored row can carry a port that cannot exist; it must not swallow every match.
+        assertEquals("192.168.1.50", listOf(HostRule("app.corp.example", "192.168.1.50", port = -1)).ipFor("app.corp.example", 443))
+        assertEquals("192.168.1.50", listOf(HostRule("app.corp.example", "192.168.1.50", port = 70_000)).ipFor("app.corp.example", 443))
+        assertEquals("192.168.1.50", listOf(HostRule("app.corp.example", "192.168.1.50", port = 1)).ipFor("app.corp.example", 1))
+        assertNull(listOf(HostRule("app.corp.example", "192.168.1.50", port = 65535)).ipFor("app.corp.example", 443))
+    }
+
+    @Test fun blankQueriedNamesNeverMatch() {
+        assertNull(listOf(exact).ipFor("", 443))
+        assertNull(listOf(exact).ipFor("   ", 443))
+        assertNull(listOf(HostRule("*.corp.example", "10.0.0.10")).ipFor(".corp.example", 443))
+    }
+
+    @Test fun addressesAreParsedOnceTheRuleMatches() {
+        assertEquals("192.168.1.50", listOf(exact).addressFor("app.corp.example", 443)?.hostAddress)
+        assertNull(listOf(exact).addressFor("other.corp.example", 443))
+        // A stored value that is not an address fails loudly here instead of at connect time.
+        assertThrows(UnknownHostException::class.java) { listOf(HostRule("app.corp.example", "not-an-address")).addressFor("app.corp.example", 443) }
+        assertEquals("fd00:0:0:0:0:0:0:1", listOf(HostRule("v6.test", "[fd00::1]")).addressFor("v6.test", 443)?.hostAddress)
+    }
+
+    @Test fun mappingForAnotherPortLeavesThePageOnDns() {
+        // This is the shape of the report: a mapping limited to 8080 must not answer a request to port 80.
+        val rules = listOf(HostRule("app.corp.example", "192.168.1.50", port = 8080))
+        assertNull(rules.addressFor("app.corp.example", 80))
+        assertEquals("192.168.1.50", rules.addressFor("app.corp.example", 8080)?.hostAddress)
     }
 }

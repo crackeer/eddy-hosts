@@ -7,7 +7,10 @@ import androidx.webkit.ProxyController
 import androidx.webkit.WebViewFeature
 import app.eddy.browser.data.models.DnsServer
 import app.eddy.browser.util.UrlUtils
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
@@ -30,14 +33,21 @@ object SecureDns {
     @Volatile private var server = DnsServer.SYSTEM
     /** Host mappings, or null until the app container attaches them. */
     @Volatile private var hosts: HostMappings? = null
-    private val relay by lazy { SocksRelay(::resolve) }
+    /** Null when the loopback relay could not be started, in which case Eddy browses without mappings. */
+    private val relay: SocksRelay? by lazy {
+        runCatching { SocksRelay(::resolve) }
+            .onFailure { Log.e(TAG, "could not start the host relay", it) }
+            .getOrNull()
+    }
     private val cache = ConcurrentHashMap<String, Cached>()
+    /** Serialises proxy switching, so a settings change and a reload cannot interleave a set and a clear. */
+    private val switching = Mutex()
     /** Whether WebView is currently pointed at the relay; kept so a no-op change costs nothing. */
     @Volatile private var overriding = false
 
     // A saved host mapping needs the relay just as much as a DNS server does: it is the only way to give
     // WebView an address other than the one DNS returns.
-    val active: Boolean get() = server != DnsServer.SYSTEM || hosts?.active == true
+    val active: Boolean get() = relay != null && (server != DnsServer.SYSTEM || hosts?.active == true)
     val supported: Boolean get() = WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)
 
     fun attach(mappings: HostMappings) {
@@ -52,8 +62,9 @@ object SecureDns {
     }
 
     private fun useProxyForOwnRequests() {
-        if (active) {
-            System.setProperty("socksProxyPort", relay.port.toString())
+        val port = relay?.port
+        if (active && port != null) {
+            System.setProperty("socksProxyPort", port.toString())
             System.setProperty("socksProxyHost", "127.0.0.1")
         } else {
             System.clearProperty("socksProxyHost")
@@ -63,25 +74,35 @@ object SecureDns {
 
     /** [use], plus web pages. Returns once WebView has switched, so no page loads over the previous DNS. */
     suspend fun apply(choice: DnsServer) {
-        server = choice
-        cache.clear()
-        useProxyForOwnRequests()
-        if (!supported) return
-        val want = active
-        if (want == overriding) return
-        suspendCancellableCoroutine { done ->
-            val resume = Runnable { if (done.isActive) done.resume(Unit) }
-            if (want) {
-                val config = ProxyConfig.Builder().addProxyRule("socks://127.0.0.1:${relay.port}").build()
-                ProxyController.getInstance().setProxyOverride(config, Runnable::run) {
-                    overriding = true
-                    resume.run()
+        switching.withLock {
+            server = choice
+            cache.clear()
+            useProxyForOwnRequests()
+            val port = relay?.port ?: return@withLock
+            if (!supported) return@withLock
+            val want = active
+            if (want == overriding) return@withLock
+            try {
+                suspendCancellableCoroutine { done ->
+                    val resume = Runnable { if (done.isActive) done.resume(Unit) }
+                    if (want) {
+                        val config = ProxyConfig.Builder().addProxyRule("socks://127.0.0.1:$port").build()
+                        ProxyController.getInstance().setProxyOverride(config, Runnable::run) {
+                            overriding = true
+                            resume.run()
+                        }
+                    } else {
+                        ProxyController.getInstance().clearProxyOverride(Runnable::run) {
+                            overriding = false
+                            resume.run()
+                        }
+                    }
                 }
-            } else {
-                ProxyController.getInstance().clearProxyOverride(Runnable::run) {
-                    overriding = false
-                    resume.run()
-                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // WebView unavailable or still starting: keep browsing, the next change tries again.
+                Log.e(TAG, "could not switch WebView to the host relay", e)
             }
         }
     }
@@ -90,20 +111,37 @@ object SecureDns {
     fun isUnknown(host: String): Boolean = cache[host]?.addresses?.isEmpty() == true
 
     private fun resolve(host: String, port: Int): List<InetAddress> {
+        val name = host.trim()
+        if (name.isEmpty()) throw UnknownHostException("empty host name")
         // A saved mapping wins over every DNS server, exactly like a line in /etc/hosts.
-        hosts?.ipFor(host, port)?.let { mapped ->
-            Log.d(TAG, "$host:$port -> $mapped (host mapping)")
-            return listOf(InetAddress.getByName(mapped))
+        val mapped = try {
+            hosts?.addressFor(name, port)
+        } catch (e: Exception) {
+            // A mapping that is not an address must not break the page: report it and let DNS answer.
+            Log.e(TAG, "host mapping for $name:$port is unusable, falling back to DNS", e)
+            null
+        }
+        if (mapped != null) {
+            Log.d(TAG, "$name:$port -> ${mapped.hostAddress} (host mapping)")
+            return listOf(mapped)
         }
         // IP literals need no lookup, and only the local network knows its own names.
-        val local = ':' in host || host.last().isDigit() || UrlUtils.isLocalHost("http://$host")
-        if (!active || local) return InetAddress.getAllByName(host).toList()
+        val local = ':' in name || name.lastOrNull()?.isDigit() == true || UrlUtils.isLocalHost("http://$name")
+        // Without Secure DNS the system resolver answers, exactly as it did before mappings existed.
+        if (!active || local || server == DnsServer.SYSTEM) return systemAddresses(name)
         cache[host]?.takeIf { it.expires > SystemClock.elapsedRealtime() }?.let { return it.addresses.ifEmpty { throw UnknownHostException(host) } }
         // shortcut: IPv6 only when a site has no IPv4; race both if IPv6-only networks without NAT64 matter.
         val found = query(host, "A", 1) ?: query(host, "AAAA", 28) ?: Cached(emptyList(), SystemClock.elapsedRealtime() + 5_000)
         if (cache.size > 1000) cache.clear()
         cache[host] = found
         return found.addresses.ifEmpty { throw UnknownHostException(host) }
+    }
+
+    private fun systemAddresses(host: String): List<InetAddress> = try {
+        InetAddress.getAllByName(host).toList()
+    } catch (e: UnknownHostException) {
+        Log.d(TAG, "no address for $host")
+        throw e
     }
 
     private fun query(host: String, type: String, code: Int): Cached? {

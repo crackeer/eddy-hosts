@@ -1,5 +1,6 @@
 package app.eddy.browser.network
 
+import android.util.Log
 import java.io.DataInputStream
 import java.io.IOException
 import java.net.InetAddress
@@ -49,13 +50,22 @@ class SocksRelay(private val resolve: (String, Int) -> List<InetAddress>) {
         }
         val port = input.readUnsignedShort()
         if (command.toInt() != 1) return reply(7)
+        // Port 0 is not a real destination; answer instead of dialling something arbitrary.
+        if (port == 0) return reply(1)
 
+        val name = if (type.toInt() == 3) String(target, Charsets.US_ASCII) else null
         val addresses = try {
             // The port is passed on as well: a host mapping can be limited to one port.
-            if (type.toInt() == 3) resolve(String(target, Charsets.US_ASCII), port) else listOf(InetAddress.getByAddress(target))
+            if (name != null) resolve(name, port) else listOf(InetAddress.getByAddress(target))
         } catch (_: UnknownHostException) {
+            Log.d(TAG, "$name:$port could not be resolved")
             return reply(HOST_UNREACHABLE)
-        } catch (_: IOException) {
+        } catch (e: IOException) {
+            Log.w(TAG, "$name:$port failed to resolve", e)
+            return reply(1)
+        } catch (e: RuntimeException) {
+            // A broken mapping or resolver must fail this one connection, never the app or the relay thread.
+            Log.e(TAG, "$name:$port failed to resolve", e)
             return reply(1)
         }
         val upstream = addresses.firstNotNullOfOrNull { connect(it, port) } ?: return reply(5)
@@ -94,5 +104,6 @@ class SocksRelay(private val resolve: (String, Int) -> List<InetAddress>) {
     private companion object {
         const val TIMEOUT_MS = 10_000
         const val HOST_UNREACHABLE = 4
+        const val TAG = "EddyHosts"
     }
 }

@@ -44,4 +44,27 @@ class SocksRelayTest {
     @Test fun unknownNameFailsTheConnection() {
         assertThrows(SocketException::class.java) { connect("missing.test", 80) }
     }
+
+    @Test fun aBrokenResolverFailsOneConnectionAndTheRelayKeepsWorking() {
+        val exploding = SocksRelay { _, _ -> throw IllegalStateException("mapping is broken") }
+        val client = Socket(Proxy(Proxy.Type.SOCKS, InetSocketAddress(loopback, exploding.port))).apply { soTimeout = 5_000 }
+        client.use {
+            assertThrows(SocketException::class.java) {
+                it.connect(InetSocketAddress.createUnresolved("anything.test", 80), 5_000)
+            }
+        }
+        // The relay thread survived the failure and still answers: an exception must never take the app down.
+        ServerSocket(0, 1, loopback).use { site ->
+            thread(isDaemon = true) { site.accept().use { s -> s.getOutputStream().write("ok".toByteArray()) } }
+            Socket(Proxy(Proxy.Type.SOCKS, InetSocketAddress(loopback, relay.port))).use { client2 ->
+                client2.soTimeout = 5_000
+                client2.connect(InetSocketAddress.createUnresolved("site.test", site.localPort), 5_000)
+                assertEquals("ok", String(client2.getInputStream().readBytes()))
+            }
+        }
+    }
+
+    @Test fun portZeroIsRefusedInsteadOfDiallingSomethingArbitrary() {
+        assertThrows(SocketException::class.java) { connect("site.test", 0) }
+    }
 }

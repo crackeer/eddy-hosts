@@ -25,10 +25,10 @@ fun List<HostRule>.ruleFor(host: String, port: Int): HostRule? {
     var bestRank = -1
     for (rule in this) {
         if (!rule.enabled) continue
-        // A rule for one port is ignored everywhere else; 0 is "all ports".
-        if (rule.port != 0 && rule.port != port) continue
+        // A rule for one port is ignored everywhere else; 0, or a port that cannot exist, means "all ports".
+        if (rule.port in 1..65535 && rule.port != port) continue
         val pattern = cleanHost(rule.host)
-        if (pattern.isEmpty()) continue
+        if (pattern.isEmpty() || rule.ip.isBlank()) continue
         val exact = !pattern.startsWith("*.")
         val matches = if (exact) name == pattern else {
             val suffix = pattern.substring(1) // ".corp.example", so the apex itself does not match
@@ -46,6 +46,12 @@ fun List<HostRule>.ruleFor(host: String, port: Int): HostRule? {
 
 /** The address [host] must be dialled at for [port], or null to let DNS answer. */
 fun List<HostRule>.ipFor(host: String, port: Int): String? = ruleFor(host, port)?.ip
+
+/** [ipFor] with the address already parsed, so a mapping that is not an address fails here, not mid-connection. */
+fun List<HostRule>.addressFor(host: String, port: Int): InetAddress? {
+    val mapped = ipFor(host, port)?.trim()?.removeSurrounding("[", "]") ?: return null
+    return InetAddress.getByName(mapped)
+}
 
 /** Lowercase, no scheme, no port, no trailing dot: what a mapping is stored as and what it is compared by. */
 fun cleanHost(text: String): String {
