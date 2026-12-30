@@ -8,6 +8,7 @@ import android.net.Uri
 import android.net.http.SslError
 import android.os.Build
 import android.os.Message
+import android.os.SystemClock
 import android.util.Log
 import android.webkit.HttpAuthHandler
 import android.webkit.RenderProcessGoneDetail
@@ -23,12 +24,22 @@ import app.eddy.browser.privacy.ContentBlocker
 import app.eddy.browser.privacy.NetworkRule
 import app.eddy.browser.util.UrlUtils
 import java.io.ByteArrayInputStream
+import java.util.concurrent.atomic.AtomicBoolean
 
 class EddyWebViewClient(
     private val tab: BrowserTab,
     private val host: BrowserHost,
     private val factory: WebViewFactory,
 ) : WebViewClient() {
+
+    /** Set while a navigation is being decided; a second callback inside that window comes from a wrapper. */
+    private val deciding = AtomicBoolean(false)
+
+    /** The URL the current decision is about, so a repeat of it can be recognised and dropped. */
+    private var decidedUrl = ""
+
+    /** The last URL handed to another app, so a repeat is neither dispatched twice nor loaded here. */
+    private val handoff = HandoffWindow(HANDOFF_MS)
 
     /**
      * A blocked image answers with a transparent pixel: an error made WebView draw its broken-image placeholder
@@ -58,12 +69,33 @@ class EddyWebViewClient(
         false
     }
 
+    /**
+     * Chromium is in the middle of a navigation decision while this runs. Loading anything from here re-enters
+     * that decision, and a vendor WebView (Honor's client wrapper and friends) turns the re-entry into a failed
+     * CHECK and a native SIGTRAP — the crash that killed the process with no Java stack. So this function only
+     * decides: it either lets WebView continue with `false` or takes over with `true` and loads from
+     * [loadAfterCallback]. The guard catches a second callback arriving before the first one is finished.
+     */
     private fun handleUrl(view: WebView, request: WebResourceRequest): Boolean {
+        val url = request.url.toString()
+        if (!deciding.compareAndSet(false, true)) {
+            Log.w(TAG, "navigation to $url interrupted a decision about $decidedUrl; leaving it to WebView")
+            // The same URL twice within one decision is the wrapper asking again: the first pass owns it.
+            return url == decidedUrl
+        }
+        try {
+            decidedUrl = url
+            return decide(view, request, url)
+        } finally {
+            deciding.set(false)
+        }
+    }
+
+    private fun decide(view: WebView, request: WebResourceRequest, url: String): Boolean {
         val uri = request.url
         val scheme = uri.scheme?.lowercase().orEmpty()
         when (scheme) {
             "http", "https" -> {
-                val url = uri.toString()
                 if (request.isForMainFrame && blockAdNavigation(view, url, request.hasGesture() && !request.isRedirect)) return true
                 if (request.isForMainFrame && request.hasGesture() && openInApp(view, uri)) return true
                 val upgraded = factory.upgrade(url)
@@ -71,16 +103,17 @@ class EddyWebViewClient(
                 if (request.isForMainFrame && request.isRedirect && upgraded != url &&
                     tab.httpsUpgradedFrom?.let { UrlUtils.host(it) == UrlUtils.host(url) } == true
                 ) {
-                    view.stopLoading()
                     tab.error = PageError(ErrorKind.INSECURE, url, "")
                     tab.url = url
                     tab.isLoading = false
                     tab.security = Security.INSECURE
+                    // stopLoading re-enters the same decision, so it waits for the callback to return too.
+                    view.post { runCatching { view.stopLoading() } }
                     return true
                 }
                 if (request.isForMainFrame && upgraded != url) {
                     tab.httpsUpgradedFrom = url
-                    view.loadUrl(upgraded)
+                    loadAfterCallback(view, upgraded, "https upgrade")
                     return true
                 }
                 if (request.isForMainFrame) {
@@ -89,16 +122,17 @@ class EddyWebViewClient(
                     (view as? EddyWebView)?.let { factory.prepare(tab, it, url) }
                     val clean = factory.stripTracking(tab, url)
                     if (clean != url) {
-                        view.loadUrl(clean)
+                        loadAfterCallback(view, clean, "tracking parameters")
                         return true
                     }
                 }
+                Log.d(TAG, "letting WebView load $url")
                 return false
             }
             "about", "data", "blob", "file", "javascript", "view-source" -> return false
             "intent" -> {
                 if (!request.isForMainFrame) return true
-                val raw = uri.toString()
+                val raw = url
                 runCatching { Intent.parseUri(raw, Intent.URI_INTENT_SCHEME) }.getOrNull()?.let {
                     // Strip anything that could target our own components or carry selectors.
                     it.selector = null
@@ -115,6 +149,15 @@ class EddyWebViewClient(
         }
     }
 
+    /** Loads [url] once the navigation callback has returned, which is the only safe moment to call loadUrl. */
+    private fun loadAfterCallback(view: WebView, url: String, why: String) {
+        Log.d(TAG, "loading $url after the callback returns ($why)")
+        view.post {
+            runCatching { view.loadUrl(url) }
+                .onFailure { Log.e(TAG, "could not load $url after the callback", it) }
+        }
+    }
+
     /**
      * A tapped link to another site that an app claims (TikTok, WhatsApp, Telegram, Play Store…) opens in that app,
      * like Chrome does. Links within the current site stay here, so browsing tiktok.com in Eddy keeps working.
@@ -123,10 +166,20 @@ class EddyWebViewClient(
     private fun openInApp(view: WebView, uri: Uri): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || host.settings.externalLinks == ExternalLinks.NEVER) return false
         if (UrlUtils.host(uri.toString()) == UrlUtils.host(tab.url)) return false
+        val url = uri.toString()
+        val now = SystemClock.elapsedRealtime()
+        // A page can fire the same link twice (the tap and a script); the app is already opening, so do not open
+        // it again and never also load the URL here — that is the "external intent just before a load" race.
+        if (handoff.isRepeat(url, now)) {
+            Log.d(TAG, "$url was already handed to an app, ignoring the repeat")
+            return true
+        }
         val intent = Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE)
             .addFlags(Intent.FLAG_ACTIVITY_REQUIRE_NON_BROWSER or Intent.FLAG_ACTIVITY_NEW_TASK)
         // Throws ActivityNotFoundException when only browsers handle the link.
         if (runCatching { view.context.startActivity(intent) }.isFailure) return false
+        handoff.record(url, now)
+        Log.d(TAG, "handed $url to an app")
         // A new tab opened only to reach the app would be left empty behind it, like Chrome closes it.
         if (tab.popup && !UrlUtils.isWebUrl(tab.url)) view.post { (view as? EddyWebView)?.let(host::closeWindow) }
         return true
@@ -149,7 +202,8 @@ class EddyWebViewClient(
         host.blocker.blockedTotal.incrementAndGet()
         tab.publishBlocked()
         if (tab.popup) {
-            view.stopLoading()
+            // stopLoading is a WebView call too: wait until the navigation callback has returned.
+            view.post { runCatching { view.stopLoading() } }
             view.post { (view as? EddyWebView)?.let(host::closeWindow) }
         } else if (userTap) {
             tab.error = PageError(ErrorKind.BLOCKED, url, "")
@@ -285,6 +339,8 @@ class EddyWebViewClient(
 
     private companion object {
         const val TAG = "EddyHosts"
+        /** How long a URL stays "already given to an app", in milliseconds. */
+        const val HANDOFF_MS = 2_000L
         const val ERROR_SCHEME = "chrome-error://"
         /** A body that fails to read makes WebView fail the request, so the page sees a blocked request, not an empty file. */
         private object FailingStream : java.io.InputStream() {

@@ -1157,7 +1157,15 @@ class BrowserViewModel(private val app: Application) : AndroidViewModel(app), Br
     }
 
     private fun externalFallback(tab: BrowserTab, url: String?) {
-        if (tab.id == tabs.selectedId && tab in tabs.tabs && url != null && UrlUtils.isWebUrl(url)) tabs.load(tab, url)
+        if (tab.id != tabs.selectedId || tab !in tabs.tabs || url == null || !UrlUtils.isWebUrl(url)) return
+        // Reached from a WebView callback (an intent:// link, or an app that could not be opened), and loading
+        // from inside that callback re-enters Chromium's navigation decision; wait for it to return first.
+        val view = tab.webView
+        if (view == null) {
+            tabs.load(tab, url)
+        } else {
+            view.post { if (tab in tabs.tabs) tabs.load(tab, url) }
+        }
     }
 
     private fun launchExternal(tab: BrowserTab, intent: Intent, fallback: String?) {
