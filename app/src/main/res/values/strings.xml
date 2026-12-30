@@ -843,5 +843,8 @@ Each site, search engine and list host you contact can see your IP address and t
     <string name="crash_log_copied">Copied</string>
     <string name="crash_log_cleared">Saved crashes deleted</string>
     <string name="crash_log_path">Saved in %1$s</string>
+    <string name="the_page_s_process_crashed">The page\'s process crashed. Retry loads it in a new one.</string>
+    <string name="the_page_s_process_was_closed_to_free_memory">The page\'s process was closed to free memory. Retry loads it again.</string>
+    <string name="crash_log_native_hint">No stack here usually means a crash below Java: check adb logcat -b crash and dumpsys dropbox --print data_app_native_crash.</string>
     <string name="share_screenshots_on_discord">Share screenshots on Discord</string>
 </resources>

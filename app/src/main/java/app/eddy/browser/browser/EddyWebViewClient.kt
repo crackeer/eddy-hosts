@@ -260,7 +260,12 @@ class EddyWebViewClient(
     }
 
     override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
-        host.onRenderGone(tab)
+        // Pages run in their own process; a crash there is a native one and never reaches the uncaught exception
+        // handler, so this log line and the priority are the only Java-side evidence of what happened.
+        Log.e(TAG, "renderer for ${tab.url} is gone: crashed=${detail.didCrash()} priority=${detail.rendererPriorityAtExit()}")
+        runCatching { host.onRenderGone(tab, detail.didCrash()) }
+            .onFailure { Log.e(TAG, "could not recover from the dead renderer", it) }
+        // Only answering true keeps the platform from killing Eddy along with the renderer.
         return true
     }
 

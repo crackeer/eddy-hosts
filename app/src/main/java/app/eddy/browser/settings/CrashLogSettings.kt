@@ -36,6 +36,7 @@ fun CrashLogSettings(vm: BrowserViewModel) {
     val current = log
     if (current == null) {
         EmptyState(Icons.Rounded.CheckCircle, str(R.string.no_crash_logs), str(R.string.no_crash_logs_hint))
+        SettingsFootnote(str(R.string.crash_log_native_hint))
         SettingsFootnote(str(R.string.crash_log_path, CrashLog.folder(app).absolutePath))
         return
     }
@@ -75,4 +76,5 @@ fun CrashLogSettings(vm: BrowserViewModel) {
         )
     }
     SettingsFootnote(str(R.string.crash_log_path, CrashLog.folder(app).absolutePath))
+    SettingsFootnote(str(R.string.crash_log_native_hint))
 }

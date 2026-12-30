@@ -829,5 +829,8 @@
     <string name="crash_log_copied">已复制</string>
     <string name="crash_log_cleared">已删除崩溃记录</string>
     <string name="crash_log_path">保存在 %1$s</string>
+    <string name="the_page_s_process_crashed">页面进程崩溃了，点重试会在新进程里重新加载。</string>
+    <string name="the_page_s_process_was_closed_to_free_memory">页面进程因内存不足被系统关闭，点重试可重新加载。</string>
+    <string name="crash_log_native_hint">这里没有记录通常说明崩溃发生在 Java 之下：用 adb logcat -b crash 和 dumpsys dropbox --print data_app_native_crash 仍能查到。</string>
     <string name="share_screenshots_on_discord">在 Discord 上分享截图</string>
 </resources>

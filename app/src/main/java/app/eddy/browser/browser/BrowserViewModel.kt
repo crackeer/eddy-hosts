@@ -2,6 +2,7 @@ package app.eddy.browser.browser
 
 import app.eddy.browser.util.str
 import android.Manifest
+import android.util.Log
 import android.app.Application
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -1398,7 +1399,12 @@ class BrowserViewModel(private val app: Application) : AndroidViewModel(app), Br
 
     override fun onLongPress(tab: BrowserTab, target: HitTarget) { linkTarget = target }
 
-    override fun onRenderGone(tab: BrowserTab) = tabs.discardView(tab)
+    override fun onRenderGone(tab: BrowserTab, crashed: Boolean) {
+        // Keep the tab and its URL: the error page's retry loads it into a fresh WebView.
+        tabs.discardView(tab)
+        Log.e("EddyHosts", "renderer gone for ${tab.url}, crashed=$crashed; tab kept for retry")
+        snackbar(str(if (crashed) R.string.the_page_s_process_crashed else R.string.the_page_s_process_was_closed_to_free_memory))
+    }
 
     // ---- lifecycle ------------------------------------------------------------------------
 

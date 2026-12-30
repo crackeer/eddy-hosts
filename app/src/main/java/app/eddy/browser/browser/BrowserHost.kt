@@ -41,7 +41,8 @@ interface BrowserHost {
     fun closeWindow(view: EddyWebView)
     fun startDownload(tab: BrowserTab, url: String, userAgent: String, contentDisposition: String, mime: String, length: Long)
     fun onLongPress(tab: BrowserTab, target: HitTarget)
-    fun onRenderGone(tab: BrowserTab)
+    /** [crashed] is false when the page's process was killed to reclaim memory. */
+    fun onRenderGone(tab: BrowserTab, crashed: Boolean)
     fun onFindResult(tab: BrowserTab, active: Int, total: Int)
     fun onScrolled(tab: BrowserTab, dy: Int, scrollY: Int)
     /** Message from the in-page autofill script; [origin] comes from the WebView, never from the message body. */
