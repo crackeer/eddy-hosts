@@ -3,6 +3,7 @@ package app.eddy.browser
 import app.eddy.browser.util.str
 import android.Manifest
 import android.app.PictureInPictureParams
+import android.util.Log
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.ActivityInfo
@@ -214,6 +215,10 @@ class MainActivity : ComponentActivity() {
             } catch (_: ActivityNotFoundException) {
                 effect.onFailure?.invoke() ?: vm.snackbar(str(R.string.no_app_can_open_this))
             } catch (_: SecurityException) {
+                effect.onFailure?.invoke() ?: vm.snackbar(str(R.string.could_not_open_this))
+            } catch (e: Exception) {
+                // A link that asks for an app must not take Eddy down when the platform refuses the intent.
+                Log.e("EddyHosts", "could not launch ${effect.intent.action} ${effect.intent.data}", e)
                 effect.onFailure?.invoke() ?: vm.snackbar(str(R.string.could_not_open_this))
             }
             is UiEffect.Print -> try {

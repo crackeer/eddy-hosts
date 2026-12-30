@@ -31,6 +31,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Build
+import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Email
@@ -148,6 +149,7 @@ fun SettingsScreen(vm: BrowserViewModel, settings: Settings) {
                     SettingsPage.SUPPORT -> SupportSettings(vm)
                     SettingsPage.PRIVACY_POLICY -> PrivacyPolicyPage()
                     SettingsPage.TERMS -> TermsPage()
+                    SettingsPage.CRASH_LOG -> CrashLogSettings(vm)
                 }
             }
         }
@@ -306,6 +308,8 @@ private fun AdvancedSettings(vm: BrowserViewModel, s: Settings) {
         SwitchRow(str(R.string.web_debugging), s.webDebugging, { v -> vm.launchSettings { it.copy(webDebugging = v) } }, str(R.string.web_debugging_hint))
         GroupDivider()
         ActionRow(str(R.string.app_logs), vm::viewAppLogs, str(R.string.recent_log_output_from_eddy_for_bug_repo))
+        GroupDivider()
+        NavRow(str(R.string.crash_log), { vm.settingsStack.add(SettingsPage.CRASH_LOG) }, str(R.string.crash_log_summary), Icons.Rounded.BugReport)
         GroupDivider()
         ActionRow(str(R.string.reset_all_settings), { confirmReset = true }, str(R.string.restores_defaults_bookmarks_and_history))
     }

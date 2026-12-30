@@ -5,6 +5,7 @@ import android.content.Intent
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
+import app.eddy.browser.util.CrashLog
 import app.eddy.browser.util.Strings
 import app.eddy.browser.widget.SearchWidget
 
@@ -14,6 +15,8 @@ class EddyApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // Before anything else, so a crash during start-up is written down too.
+        CrashLog.install(this)
         Strings.install(resources)
         container = AppContainer(this)
         container.start()

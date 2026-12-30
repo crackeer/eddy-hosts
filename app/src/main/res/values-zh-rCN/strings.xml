@@ -817,5 +817,17 @@
     <string name="import_hosts_no_domain">这一行没有域名</string>
     <string name="import_hosts_bad_domain">%1$s 不是合法域名</string>
     <string name="import_hosts_duplicate">%1$s 重复出现，以最后一行为准</string>
+    <string name="crash_log">崩溃日志</string>
+    <string name="crash_log_summary">最近一次崩溃的堆栈</string>
+    <string name="no_crash_logs">没有崩溃记录</string>
+    <string name="no_crash_logs_hint">Eddy 崩溃时会把堆栈写进自己的存储目录并保留最近五份，事后仍可查看。</string>
+    <string name="copy_crash_log">复制堆栈</string>
+    <string name="copy_crash_log_hint">可以粘到问题反馈里</string>
+    <string name="share_crash_log">分享堆栈</string>
+    <string name="clear_crash_log">删除已保存的崩溃</string>
+    <string name="clear_crash_log_hint">列表会重新变为空</string>
+    <string name="crash_log_copied">已复制</string>
+    <string name="crash_log_cleared">已删除崩溃记录</string>
+    <string name="crash_log_path">保存在 %1$s</string>
     <string name="share_screenshots_on_discord">在 Discord 上分享截图</string>
 </resources>

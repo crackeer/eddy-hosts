@@ -831,5 +831,17 @@ Each site, search engine and list host you contact can see your IP address and t
     <string name="import_hosts_no_domain">no domain on this line</string>
     <string name="import_hosts_bad_domain">%1$s is not a domain</string>
     <string name="import_hosts_duplicate">%1$s is listed again, the last line wins</string>
+    <string name="crash_log">Crash log</string>
+    <string name="crash_log_summary">Stack of the last crash</string>
+    <string name="no_crash_logs">No crash recorded</string>
+    <string name="no_crash_logs_hint">When Eddy crashes it writes the stack to its own storage and keeps the last five, so it can still be read after the fact.</string>
+    <string name="copy_crash_log">Copy the stack</string>
+    <string name="copy_crash_log_hint">Paste it into a bug report</string>
+    <string name="share_crash_log">Share the stack</string>
+    <string name="clear_crash_log">Delete saved crashes</string>
+    <string name="clear_crash_log_hint">The list starts empty again</string>
+    <string name="crash_log_copied">Copied</string>
+    <string name="crash_log_cleared">Saved crashes deleted</string>
+    <string name="crash_log_path">Saved in %1$s</string>
     <string name="share_screenshots_on_discord">Share screenshots on Discord</string>
 </resources>

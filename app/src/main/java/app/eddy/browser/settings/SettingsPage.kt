@@ -21,7 +21,8 @@ enum class SettingsPage(@StringRes private val titleRes: Int) {
     ABOUT(R.string.about),
     SUPPORT(R.string.support),
     PRIVACY_POLICY(R.string.privacy_policy),
-    TERMS(R.string.terms_of_service);
+    TERMS(R.string.terms_of_service),
+    CRASH_LOG(R.string.crash_log);
 
     val title: String get() = str(titleRes)
 }

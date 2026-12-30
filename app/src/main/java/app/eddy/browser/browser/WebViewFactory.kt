@@ -4,6 +4,7 @@ import app.eddy.browser.R
 import app.eddy.browser.util.str
 import android.annotation.SuppressLint
 import android.content.Context
+import android.util.Log
 import android.content.MutableContextWrapper
 import android.graphics.Color
 import android.net.ConnectivityManager
@@ -131,7 +132,9 @@ class WebViewFactory(private val appContext: Context, private val host: BrowserH
         view.webViewClient = client
         view.webChromeClient = EddyChromeClient(tab, host)
         view.setDownloadListener { url, ua, disposition, mime, length ->
-            host.startDownload(tab, url, ua, disposition, mime, length)
+            // Started by clicking a link, inside a WebView callback: a failure here would kill the app.
+            runCatching { host.startDownload(tab, url, ua, disposition, mime, length) }
+                .onFailure { Log.e("EddyHosts", "could not start a download for $url", it) }
         }
         view.setFindListener { active, total, _ -> host.onFindResult(tab, active, total) }
         view.setOnLongClickListener { longPress(tab, view) }
