@@ -147,6 +147,7 @@ class BrowserViewModel(private val app: Application) : AndroidViewModel(app), Br
     val bookmarks = container.bookmarks
     val downloads = container.downloads
     val thumbnails = container.thumbnails
+    val hosts = container.hostMappings
     val store = container.settingsStore
     val blockerRules = container.blocker.ruleCount
     val blockerUpdating = container.blocker.updating
@@ -267,6 +268,10 @@ class BrowserViewModel(private val app: Application) : AndroidViewModel(app), Br
         }
         viewModelScope.launch {
             settingsState.map { it.dnsServer }.distinctUntilChanged().drop(1).collect { SecureDns.apply(it) }
+        }
+        viewModelScope.launch {
+            // Adding or removing a host mapping puts the relay in or takes it out of WebView's request path.
+            hosts.changes.collect { SecureDns.apply(settingsState.value.dnsServer) }
         }
         viewModelScope.launch {
             snapshotFlow { tabs.selected?.url }.distinctUntilChanged().collect { chromeVisible = true; autofillOffer = null }

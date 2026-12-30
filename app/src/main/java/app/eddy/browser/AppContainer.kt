@@ -22,6 +22,7 @@ import app.eddy.browser.downloads.DownloadEngine
 import app.eddy.browser.browser.MediaService
 import app.eddy.browser.downloads.DownloadService
 import app.eddy.browser.history.HistoryManager
+import app.eddy.browser.network.HostMappings
 import app.eddy.browser.network.SecureDns
 import app.eddy.browser.passwords.PasswordManager
 import app.eddy.browser.privacy.ContentBlocker
@@ -63,6 +64,7 @@ class AppContainer(private val app: Application) {
     val history by lazy { HistoryManager(database.history(), scope) }
     val bookmarks by lazy { BookmarkManager(database, scope) }
     val sites by lazy { SitePermissions(database.sites(), scope) }
+    val hostMappings by lazy { HostMappings(database.hostMappings(), scope) }
     val passwords by lazy { PasswordManager(database.logins(), scope) }
     val favicons by lazy { FaviconCache(app, scope) }
     val thumbnails by lazy { TabThumbnailManager(app, scope) }
@@ -76,6 +78,8 @@ class AppContainer(private val app: Application) {
     }.getOrDefault(false)
 
     fun start() {
+        // Before anything can read the settings and decide whether the relay is needed.
+        SecureDns.attach(hostMappings)
         startWebViewEarly()
         DownloadService.createChannels(app)
         MediaService.createChannel(app)

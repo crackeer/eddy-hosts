@@ -1,6 +1,7 @@
 package app.eddy.browser.network
 
 import android.os.SystemClock
+import android.util.Log
 import androidx.webkit.ProxyConfig
 import androidx.webkit.ProxyController
 import androidx.webkit.WebViewFeature
@@ -27,16 +28,30 @@ object SecureDns {
     private class Cached(val addresses: List<InetAddress>, val expires: Long)
 
     @Volatile private var server = DnsServer.SYSTEM
+    /** Host mappings, or null until the app container attaches them. */
+    @Volatile private var hosts: HostMappings? = null
     private val relay by lazy { SocksRelay(::resolve) }
     private val cache = ConcurrentHashMap<String, Cached>()
+    /** Whether WebView is currently pointed at the relay; kept so a no-op change costs nothing. */
+    @Volatile private var overriding = false
 
-    val active: Boolean get() = server != DnsServer.SYSTEM
+    // A saved host mapping needs the relay just as much as a DNS server does: it is the only way to give
+    // WebView an address other than the one DNS returns.
+    val active: Boolean get() = server != DnsServer.SYSTEM || hosts?.active == true
     val supported: Boolean get() = WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)
+
+    fun attach(mappings: HostMappings) {
+        hosts = mappings
+    }
 
     /** Covers Eddy's own requests (suggestions, icons, lists, downloads), which follow the JVM's proxy properties. */
     fun use(choice: DnsServer) {
         server = choice
         cache.clear()
+        useProxyForOwnRequests()
+    }
+
+    private fun useProxyForOwnRequests() {
         if (active) {
             System.setProperty("socksProxyPort", relay.port.toString())
             System.setProperty("socksProxyHost", "127.0.0.1")
@@ -48,16 +63,25 @@ object SecureDns {
 
     /** [use], plus web pages. Returns once WebView has switched, so no page loads over the previous DNS. */
     suspend fun apply(choice: DnsServer) {
-        val wasActive = active
-        use(choice)
-        if (!active && !wasActive || !supported) return
+        server = choice
+        cache.clear()
+        useProxyForOwnRequests()
+        if (!supported) return
+        val want = active
+        if (want == overriding) return
         suspendCancellableCoroutine { done ->
             val resume = Runnable { if (done.isActive) done.resume(Unit) }
-            if (active) {
+            if (want) {
                 val config = ProxyConfig.Builder().addProxyRule("socks://127.0.0.1:${relay.port}").build()
-                ProxyController.getInstance().setProxyOverride(config, Runnable::run, resume)
+                ProxyController.getInstance().setProxyOverride(config, Runnable::run) {
+                    overriding = true
+                    resume.run()
+                }
             } else {
-                ProxyController.getInstance().clearProxyOverride(Runnable::run, resume)
+                ProxyController.getInstance().clearProxyOverride(Runnable::run) {
+                    overriding = false
+                    resume.run()
+                }
             }
         }
     }
@@ -65,7 +89,12 @@ object SecureDns {
     /** True when the chosen server's last answer for [host] was that it has no address. */
     fun isUnknown(host: String): Boolean = cache[host]?.addresses?.isEmpty() == true
 
-    private fun resolve(host: String): List<InetAddress> {
+    private fun resolve(host: String, port: Int): List<InetAddress> {
+        // A saved mapping wins over every DNS server, exactly like a line in /etc/hosts.
+        hosts?.ipFor(host, port)?.let { mapped ->
+            Log.d(TAG, "$host:$port -> $mapped (host mapping)")
+            return listOf(InetAddress.getByName(mapped))
+        }
         // IP literals need no lookup, and only the local network knows its own names.
         val local = ':' in host || host.last().isDigit() || UrlUtils.isLocalHost("http://$host")
         if (!active || local) return InetAddress.getAllByName(host).toList()
@@ -95,4 +124,6 @@ object SecureDns {
         if (addresses.isEmpty()) return null
         return Cached(addresses, SystemClock.elapsedRealtime() + records.minOf { it.optLong("TTL") } * 1000)
     }
+
+    private const val TAG = "EddyHosts"
 }

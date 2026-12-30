@@ -16,10 +16,13 @@ class Converters {
 @Database(
     entities = [
         HistoryEntry::class, Bookmark::class, BookmarkFolder::class, DownloadEntity::class, SiteSettings::class,
-        LoginEntity::class, LoginBlock::class,
+        LoginEntity::class, LoginBlock::class, HostMapping::class,
     ],
-    version = 6,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6)],
+    version = 7,
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4),
+        AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7),
+    ],
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -29,6 +32,7 @@ abstract class EddyDatabase : RoomDatabase() {
     abstract fun downloads(): DownloadDao
     abstract fun sites(): SiteSettingsDao
     abstract fun logins(): LoginDao
+    abstract fun hostMappings(): HostMappingDao
 
     companion object {
         fun create(context: Context): EddyDatabase =

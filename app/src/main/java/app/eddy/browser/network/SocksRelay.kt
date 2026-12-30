@@ -11,7 +11,7 @@ import java.net.UnknownHostException
 import kotlin.concurrent.thread
 
 /** A SOCKS5 proxy on loopback that only forwards bytes; it exists so [resolve] decides which address a host name gets. */
-class SocksRelay(private val resolve: (String) -> List<InetAddress>) {
+class SocksRelay(private val resolve: (String, Int) -> List<InetAddress>) {
     private val server = ServerSocket(0, 64, InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1)))
     val port: Int get() = server.localPort
 
@@ -51,7 +51,8 @@ class SocksRelay(private val resolve: (String) -> List<InetAddress>) {
         if (command.toInt() != 1) return reply(7)
 
         val addresses = try {
-            if (type.toInt() == 3) resolve(String(target, Charsets.US_ASCII)) else listOf(InetAddress.getByAddress(target))
+            // The port is passed on as well: a host mapping can be limited to one port.
+            if (type.toInt() == 3) resolve(String(target, Charsets.US_ASCII), port) else listOf(InetAddress.getByAddress(target))
         } catch (_: UnknownHostException) {
             return reply(HOST_UNREACHABLE)
         } catch (_: IOException) {

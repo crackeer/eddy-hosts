@@ -189,3 +189,19 @@ interface LoginDao {
     @Query("DELETE FROM login_blocklist")
     suspend fun clearBlocklist()
 }
+
+@Dao
+interface HostMappingDao {
+    @Query("SELECT * FROM host_mappings ORDER BY host, port")
+    fun all(): Flow<List<HostMapping>>
+
+    // The unique index on (host, port) makes REPLACE an upsert: saving the same pair twice keeps one row.
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(mapping: HostMapping): Long
+
+    @Query("UPDATE host_mappings SET enabled = :enabled WHERE id = :id")
+    suspend fun setEnabled(id: Long, enabled: Boolean)
+
+    @Query("DELETE FROM host_mappings WHERE id = :id")
+    suspend fun delete(id: Long)
+}

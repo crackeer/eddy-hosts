@@ -121,3 +121,16 @@ data class LoginEntity(
 /** Origins where the user chose "Never save". */
 @Entity(tableName = "login_blocklist")
 data class LoginBlock(@PrimaryKey val origin: String)
+
+/**
+ * One line of a hosts file: [host] is dialled at [ip] instead of whatever DNS answers.
+ * [port] 0 means every port, and a [host] starting with "*." also covers its subdomains.
+ */
+@Entity(tableName = "host_mappings", indices = [Index(value = ["host", "port"], unique = true)])
+data class HostMapping(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val host: String,
+    val ip: String,
+    @ColumnInfo(defaultValue = "0") val port: Int = 0,
+    @ColumnInfo(defaultValue = "1") val enabled: Boolean = true,
+)

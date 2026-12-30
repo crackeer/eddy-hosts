@@ -15,9 +15,9 @@ import kotlin.concurrent.thread
 
 class SocksRelayTest {
     private val loopback = InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1))
-    private val asked = mutableListOf<String>()
-    private val relay = SocksRelay { host ->
-        asked += host
+    private val asked = mutableListOf<Pair<String, Int>>()
+    private val relay = SocksRelay { host, port ->
+        asked += host to port
         if (host == "site.test") listOf(loopback) else throw UnknownHostException(host)
     }
 
@@ -36,8 +36,9 @@ class SocksRelayTest {
                 s.shutdownOutput()
                 assertEquals("cba", String(s.getInputStream().readBytes()))
             }
+            // The port reaches the resolver too, so a mapping can be limited to one port.
+            assertEquals(listOf("site.test" to site.localPort), asked)
         }
-        assertEquals(listOf("site.test"), asked)
     }
 
     @Test fun unknownNameFailsTheConnection() {
