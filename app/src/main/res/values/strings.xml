@@ -813,5 +813,23 @@ Each site, search engine and list host you contact can see your IP address and t
     <string name="host_mapping_enabled">Enabled</string>
     <string name="host_mappings_footnote">Pages and downloads use these mappings instead of DNS; the address in the address bar and the Host header keep the domain, so HTTPS certificates and name-based virtual hosts still work. A mapping limited to one port leaves the other ports of the domain alone.</string>
     <string name="host_mappings_unsupported">This device\'s WebView is too old to redirect requests, so host mappings only apply to Eddy\'s own downloads and icons.</string>
+    <string name="import_hosts">Import from a hosts file</string>
+    <string name="import_hosts_summary">Paste lines, or pick a text file</string>
+    <string name="import_hosts_pick_file">Read a file</string>
+    <string name="import_hosts_placeholder">192.168.1.50 app.corp.example www.corp.example\n# 10.0.0.9 old.corp.example</string>
+    <string name="import_hosts_found">%1$d mappings ready to import</string>
+    <string name="import_hosts_overwrite">%1$d of them replace existing mappings for the same domain</string>
+    <string name="import_hosts_skipped">%1$d lines or names skipped</string>
+    <string name="import_hosts_line">Line %1$d:</string>
+    <string name="import_hosts_nothing">Nothing usable in this text yet</string>
+    <string name="import_hosts_rule">An address, then one or more domains; # starts a comment. Imported entries answer on every port, so they replace existing mappings with the same domain; mappings limited to one port are kept.</string>
+    <string name="import_hosts_done">Imported %1$d mappings</string>
+    <string name="import_hosts_failed">Import failed: %1$s</string>
+    <string name="import_action">Import</string>
+    <string name="importing">Importing…</string>
+    <string name="import_hosts_bad_address">not an address, the whole line is skipped</string>
+    <string name="import_hosts_no_domain">no domain on this line</string>
+    <string name="import_hosts_bad_domain">%1$s is not a domain</string>
+    <string name="import_hosts_duplicate">%1$s is listed again, the last line wins</string>
     <string name="share_screenshots_on_discord">Share screenshots on Discord</string>
 </resources>

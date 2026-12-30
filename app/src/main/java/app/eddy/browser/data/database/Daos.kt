@@ -5,6 +5,7 @@ import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
@@ -204,4 +205,18 @@ interface HostMappingDao {
 
     @Query("DELETE FROM host_mappings WHERE id = :id")
     suspend fun delete(id: Long)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(mappings: List<HostMapping>)
+
+    /** Only the all-ports rows; a mapping limited to one port is a different rule and is kept. */
+    @Query("DELETE FROM host_mappings WHERE host IN (:hosts) AND port = 0")
+    suspend fun deleteWithoutPort(hosts: List<String>)
+
+    /** A hosts file lands completely or not at all: both statements run in one transaction. */
+    @Transaction
+    suspend fun importWithoutPort(mappings: List<HostMapping>) {
+        deleteWithoutPort(mappings.map { it.host })
+        insertAll(mappings)
+    }
 }

@@ -5,11 +5,13 @@ import app.eddy.browser.data.database.HostMapping
 import app.eddy.browser.data.database.HostMappingDao
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.net.InetAddress
 
 /**
@@ -64,6 +66,20 @@ class HostMappings(private val dao: HostMappingDao, private val scope: Coroutine
 
     fun setEnabled(mapping: HostMapping, enabled: Boolean) = write("switch ${mapping.host}") {
         dao.setEnabled(mapping.id, enabled)
+    }
+
+    /**
+     * Writes a whole hosts file in one transaction: the list either gains every entry or stays as it was.
+     * Entries carry no port, so they replace existing all-ports mappings with the same domain and leave
+     * mappings limited to one port alone. Returns how many rows landed, or a readable reason it failed.
+     */
+    suspend fun import(candidates: List<HostsCandidate>): Result<Int> = withContext(Dispatchers.IO) {
+        runCatching {
+            val rows = candidates.map { HostMapping(host = cleanHost(it.host), ip = it.ip.trim(), port = 0) }
+            dao.importWithoutPort(rows)
+            Log.d(TAG, "imported ${rows.size} host mappings")
+            rows.size
+        }.onFailure { Log.e(TAG, "could not import host mappings", it) }
     }
 
     fun remove(mapping: HostMapping) = write("delete ${mapping.host}") {

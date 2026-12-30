@@ -799,5 +799,23 @@
     <string name="host_mapping_enabled">启用</string>
     <string name="host_mappings_footnote">网页和下载都用这些映射代替 DNS；地址栏和 Host 头保留域名，所以 HTTPS 证书和按域名区分的虚拟主机照常工作。限定端口的映射只影响该端口，域名的其他端口不受影响。</string>
     <string name="host_mappings_unsupported">此设备的 WebView 版本过低，无法重定向网页请求，主机映射只对 Eddy 自身的下载和图标生效。</string>
+    <string name="import_hosts">从 hosts 文件导入</string>
+    <string name="import_hosts_summary">粘贴多行文本，或选择文本文件</string>
+    <string name="import_hosts_pick_file">读取文件</string>
+    <string name="import_hosts_placeholder">192.168.1.50 app.corp.example www.corp.example\n# 10.0.0.9 old.corp.example</string>
+    <string name="import_hosts_found">可导入 %1$d 条映射</string>
+    <string name="import_hosts_overwrite">其中 %1$d 条会覆盖同域名已有的映射</string>
+    <string name="import_hosts_skipped">跳过 %1$d 行或域名</string>
+    <string name="import_hosts_line">第 %1$d 行：</string>
+    <string name="import_hosts_nothing">这段文本里还没有可用的条目</string>
+    <string name="import_hosts_rule">每行是「IP 域名…」，一行可写多个域名，# 之后是注释。导入的条目对所有端口生效，因此会覆盖同域名已有的全端口映射；限定端口的映射保留不动。</string>
+    <string name="import_hosts_done">已导入 %1$d 条映射</string>
+    <string name="import_hosts_failed">导入失败：%1$s</string>
+    <string name="import_action">导入</string>
+    <string name="importing">正在导入…</string>
+    <string name="import_hosts_bad_address">不是合法 IP，整行跳过</string>
+    <string name="import_hosts_no_domain">这一行没有域名</string>
+    <string name="import_hosts_bad_domain">%1$s 不是合法域名</string>
+    <string name="import_hosts_duplicate">%1$s 重复出现，以最后一行为准</string>
     <string name="share_screenshots_on_discord">在 Discord 上分享截图</string>
 </resources>
