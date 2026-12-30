@@ -10,6 +10,7 @@ import android.os.Looper
 import android.os.Message
 import android.os.Parcel
 import android.util.AtomicFile
+import android.util.Log
 import android.view.ViewGroup
 import android.webkit.WebView
 import androidx.compose.runtime.getValue
@@ -166,13 +167,28 @@ class TabManager(
         val transport = resultMsg.obj as? WebView.WebViewTransport ?: return false
         val tab = BrowserTab(incognito = parent.incognito, initialUrl = "about:blank").also { it.openerId = parent.id; it.popup = true; it.group = parent.group }
         tabs.add(tabs.indexOf(parent) + 1, tab)
-        val view = factory().create(tab)
+        // A view that cannot be built leaves no half-made tab behind: the popup is simply refused.
+        val view = try {
+            factory().create(tab)
+        } catch (e: Exception) {
+            Log.e(TAG, "could not build the popup webview", e)
+            tabs.remove(tab)
+            return false
+        }
         tab.painted = false
         // A popup a script fills with document.write reports no load at all; show it once nothing has started loading.
         view.postDelayed({ if (tab.progress == 0) tab.painted = true }, 500)
         tab.webView = view
         transport.webView = view
-        resultMsg.sendToTarget()
+        try {
+            resultMsg.sendToTarget()
+        } catch (e: Exception) {
+            // WebView refuses the window (no gesture, dead renderer): drop the tab instead of leaving an empty one.
+            Log.e(TAG, "could not hand the popup to WebView", e)
+            tabs.remove(tab)
+            destroyView(tab)
+            return false
+        }
         if (settings().switchToNewTabs) select(tab) else {
             view.onPause()
             // The popup is the newest tab, so the budget evicts older views, never the one WebView is about to fill.
@@ -435,5 +451,6 @@ class TabManager(
     private companion object {
         const val MAX_LIVE = 4
         const val MAX_CLOSED = 10
+        const val TAG = "EddyHosts"
     }
 }

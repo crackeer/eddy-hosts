@@ -48,7 +48,8 @@ object SecureDns {
     // A saved host mapping needs the relay just as much as a DNS server does: it is the only way to give
     // WebView an address other than the one DNS returns.
     val active: Boolean get() = relay != null && (server != DnsServer.SYSTEM || hosts?.active == true)
-    val supported: Boolean get() = WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)
+    val supported: Boolean
+        get() = runCatching { WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE) }.getOrDefault(false)
 
     fun attach(mappings: HostMappings) {
         hosts = mappings

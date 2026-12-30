@@ -50,7 +50,15 @@ class EddyWebViewClient(
         return WebResourceResponse(mime, null, 200, "OK", mapOf("Cache-Control" to "no-store"), FailingStream)
     }
 
-    override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+    override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = try {
+        handleUrl(view, request)
+    } catch (e: Exception) {
+        // A tapped link must never take the app down: log it and let WebView navigate on its own.
+        Log.e(TAG, "could not handle ${request.url}, loading it directly", e)
+        false
+    }
+
+    private fun handleUrl(view: WebView, request: WebResourceRequest): Boolean {
         val uri = request.url
         val scheme = uri.scheme?.lowercase().orEmpty()
         when (scheme) {
@@ -207,7 +215,7 @@ class EddyWebViewClient(
         }
         tab.error?.sslHandler?.cancel()
         tab.error = PageError(
-            kind, if (kind == ErrorKind.INSECURE) upgradedFrom!! else url,
+            kind, if (kind == ErrorKind.INSECURE) upgradedFrom ?: url else url,
             error.description?.toString().orEmpty(),
         )
         tab.url = url
@@ -271,6 +279,7 @@ class EddyWebViewClient(
     }
 
     private companion object {
+        const val TAG = "EddyHosts"
         const val ERROR_SCHEME = "chrome-error://"
         /** A body that fails to read makes WebView fail the request, so the page sees a blocked request, not an empty file. */
         private object FailingStream : java.io.InputStream() {

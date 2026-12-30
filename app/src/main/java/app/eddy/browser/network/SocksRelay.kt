@@ -21,7 +21,16 @@ class SocksRelay(private val resolve: (String, Int) -> List<InetAddress>) {
             while (true) {
                 try {
                     val client = server.accept()
-                    thread(isDaemon = true, name = "dns-relay-conn") { runCatching { client.use(::serve) } }
+                    thread(isDaemon = true, name = "dns-relay-conn") {
+                        // One broken connection is logged and dropped; the relay keeps serving the next one.
+                        try {
+                            client.use(::serve)
+                        } catch (e: IOException) {
+                            Log.d(TAG, "connection closed: ${e.message}")
+                        } catch (e: Exception) {
+                            Log.e(TAG, "connection failed", e)
+                        }
+                    }
                 } catch (_: IOException) {
                     Thread.sleep(100) // Out of file descriptors: wait for some to close instead of spinning.
                 }
